@@ -1,0 +1,655 @@
+```html
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mô phỏng Định luật Boyle - Vật lí 12</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    /* Tùy chỉnh thanh trượt cho dễ kéo trên điện thoại và máy tính */
+    input[type="range"].boyle-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 12px;
+      border-radius: 9999px;
+      background: linear-gradient(90deg, #0284c7 0%, #38bdf8 50%, #bae6fd 100%);
+      outline: none;
+    }
+
+    input[type="range"].boyle-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 28px;
+      height: 28px;
+      border-radius: 9999px;
+      background: #0f172a;
+      border: 3px solid #ffffff;
+      box-shadow: 0 4px 10px rgba(15, 23, 42, 0.35);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+
+    input[type="range"].boyle-slider::-webkit-slider-thumb:active {
+      transform: scale(1.12);
+    }
+
+    input[type="range"].boyle-slider::-moz-range-thumb {
+      width: 28px;
+      height: 28px;
+      border-radius: 9999px;
+      background: #0f172a;
+      border: 3px solid #ffffff;
+      box-shadow: 0 4px 10px rgba(15, 23, 42, 0.35);
+      cursor: pointer;
+    }
+
+    /* Hiệu ứng nhấp nháy nhẹ khi áp suất tăng cao */
+    @keyframes pulseWarning {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.25); }
+      50% { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
+    }
+
+    .high-pressure-badge {
+      animation: pulseWarning 1.6s infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100 selection:bg-sky-500 selection:text-white">
+  <!-- Thông báo lỗi / trạng thái nếu có (không dùng alert) -->
+  <div id="statusToast" class="fixed top-4 right-4 z-50 hidden max-w-xs rounded-2xl border border-amber-400/40 bg-amber-950/90 px-4 py-3 text-sm text-amber-100 shadow-xl backdrop-blur-md"></div>
+
+  <main class="mx-auto flex min-h-screen w-full max-w-4xl flex-col justify-between px-4 py-5 sm:px-6 sm:py-7">
+    <div>
+      <!-- Header -->
+      <header class="mb-5 rounded-3xl border border-slate-800 bg-gradient-to-br from-slate-900 via-slate-900 to-sky-950/60 p-4 shadow-xl sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="inline-flex items-center gap-2 rounded-full border border-sky-400/30 bg-sky-500/15 px-3 py-1 text-xs font-semibold tracking-wide text-sky-300">
+            VẬT LÍ 12 • QUÁ TRÌNH ĐẲNG NHIỆT
+          </span>
+          <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-3 py-1 text-xs font-semibold text-emerald-300">
+            <span>T = 300 K (27°C) không đổi</span>
+          </span>
+        </div>
+
+        <h1 class="mt-3 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+          Mô phỏng Định luật Boyle
+        </h1>
+        <p class="mt-1.5 text-sm leading-relaxed text-slate-300 sm:text-base">
+          Ở nhiệt độ không đổi, áp suất <span class="font-semibold text-sky-300">p</span> của một lượng khí xác định tỉ lệ nghịch với thể tích <span class="font-semibold text-amber-300">V</span>:
+          <span class="ml-1 inline-block rounded-lg bg-slate-800/90 px-2.5 py-0.5 font-mono text-sm font-bold text-white border border-slate-700">
+            p₁ · V₁ = p₂ · V₂ = hằng số
+          </span>
+        </p>
+      </header>
+
+      <!-- Thanh chế độ quay video / thuyết minh nhanh cho điện thoại -->
+      <div class="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-800 bg-slate-900/80 px-4 py-3">
+        <div class="text-xs text-slate-300 sm:text-sm">
+          <strong class="text-sky-300">Gợi ý quay màn hình:</strong> Lưu mốc trạng thái 1 rồi kéo pít tông sang trạng thái 2 để đối chiếu <span class="font-mono text-white">p₁V₁ = p₂V₂</span>.
+        </div>
+        <div class="flex items-center gap-2">
+          <button
+            id="btnCaptureState1"
+            type="button"
+            class="min-h-[40px] rounded-xl border border-sky-400/35 bg-sky-500/20 px-3 py-1.5 text-xs font-bold text-sky-200 transition hover:bg-sky-500/30 active:scale-[0.98]"
+          >
+            Ghi nhận Trạng thái 1
+          </button>
+          <button
+            id="btnCaptureState2"
+            type="button"
+            class="min-h-[40px] rounded-xl border border-amber-400/35 bg-amber-500/20 px-3 py-1.5 text-xs font-bold text-amber-200 transition hover:bg-amber-500/30 active:scale-[0.98]"
+          >
+            Ghi nhận Trạng thái 2
+          </button>
+        </div>
+      </div>
+
+      <!-- Các thẻ thông số chính -->
+      <section aria-label="Thông số trạng thái khí" class="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
+        <!-- Thể tích V -->
+        <div class="rounded-2xl border border-amber-400/25 bg-slate-900/90 p-4 shadow-lg">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-amber-300">Thể tích (V)</span>
+            <span class="rounded-md bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-200">Thay đổi</span>
+          </div>
+          <div class="mt-2 flex items-baseline gap-2">
+            <span id="volumeValue" class="text-3xl font-extrabold tabular-nums text-white sm:text-4xl">50.0</span>
+            <span class="text-base font-semibold text-amber-300">mL</span>
+          </div>
+          <p id="volumeLiters" class="mt-1 font-mono text-xs text-slate-400">0.0500 L (50 cm³)</p>
+        </div>
+
+        <!-- Áp suất p -->
+        <div id="pressureCard" class="rounded-2xl border border-sky-400/25 bg-slate-900/90 p-4 shadow-lg transition-colors">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-sky-300">Áp suất (p)</span>
+            <span id="pressureTrendBadge" class="rounded-md bg-sky-500/15 px-2 py-0.5 text-xs font-semibold text-sky-200">Trạng thái chuẩn</span>
+          </div>
+          <div class="mt-2 flex items-baseline gap-2">
+            <span id="pressureValue" class="text-3xl font-extrabold tabular-nums text-white sm:text-4xl">100.0</span>
+            <span class="text-base font-semibold text-sky-300">kPa</span>
+          </div>
+          <p id="pressureAtm" class="mt-1 font-mono text-xs text-slate-400">≈ 0.987 atm</p>
+        </div>
+
+        <!-- Tích p * V -->
+        <div class="rounded-2xl border border-emerald-400/25 bg-slate-900/90 p-4 shadow-lg">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-emerald-300">Tích p · V</span>
+            <span class="rounded-md bg-emerald-500/15 px-2 py-0.5 text-xs font-semibold text-emerald-200">Không đổi</span>
+          </div>
+          <div class="mt-2 flex items-baseline gap-2">
+            <span id="productValue" class="text-3xl font-extrabold tabular-nums text-emerald-300 sm:text-4xl">5000</span>
+            <span class="text-sm font-semibold text-emerald-200">kPa·mL</span>
+          </div>
+          <p class="mt-1 font-mono text-xs text-slate-400">T = 300 K, n cố định</p>
+        </div>
+      </section>
+
+      <!-- Khu vực mô phỏng ống tiêm - pít tông (không có đồ thị) -->
+      <section aria-label="Mô phỏng ống tiêm và pít tông" class="mb-5 rounded-3xl border border-slate-800 bg-slate-900/95 p-4 shadow-xl sm:p-6">
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-white sm:text-lg">
+              Ống tiêm chứa lượng khí xác định (Đầu vòi bịt kín)
+            </h2>
+            <p class="text-xs text-slate-400 sm:text-sm">
+              Các hạt khí chuyển động hỗn loạn bên trong buồng khí; đẩy pít tông làm V giảm thì p tăng.
+            </p>
+          </div>
+          <span class="rounded-full border border-slate-700 bg-slate-800 px-3 py-1 text-xs font-medium text-slate-300">
+            Số hạt khí: N = 36 (không đổi)
+          </span>
+        </div>
+
+        <!-- Khung mô phỏng ống tiêm -->
+        <div class="relative overflow-hidden rounded-2xl border border-slate-700/80 bg-gradient-to-b from-slate-950 to-slate-900 px-3 py-6 sm:px-6 sm:py-8">
+          <div class="mx-auto flex max-w-2xl items-center justify-center">
+            <!-- Đầu vòi ống tiêm bịt kín bên trái -->
+            <div class="flex flex-col items-center">
+              <div class="relative flex h-12 w-12 items-center justify-center rounded-l-xl border-2 border-r-0 border-sky-400/60 bg-slate-800 sm:h-14 sm:w-14">
+                <!-- Nút bịt kín -->
+                <div class="h-10 w-2.5 rounded-l-md bg-rose-500 shadow-inner sm:h-12" title="Đầu vòi bịt kín"></div>
+              </div>
+              <span class="mt-1.5 text-[11px] font-medium text-rose-300">Bịt kín</span>
+            </div>
+
+            <!-- Thân ống tiêm chứa khí + pít tông trượt -->
+            <div class="relative h-44 flex-1 rounded-r-2xl border-2 border-slate-400/60 bg-slate-950/80 shadow-inner sm:h-52">
+              <!-- Vạch chia thể tích trên thành ống -->
+              <div class="pointer-events-none absolute inset-x-0 top-0 z-10 flex justify-between px-3 pt-1.5 font-mono text-[10px] text-slate-400 sm:text-xs">
+                <span>20 mL</span>
+                <span>40 mL</span>
+                <span>60 mL</span>
+                <span>80 mL</span>
+                <span>100 mL</span>
+              </div>
+
+              <!-- Canvas vẽ các phân tử khí chuyển động -->
+              <canvas id="gasCanvas" class="block h-full w-full rounded-r-xl"></canvas>
+
+              <!-- Cụm pít tông di chuyển theo thể tích V -->
+              <div
+                id="pistonAssembly"
+                class="pointer-events-none absolute inset-y-0 left-0 z-20 flex items-center transition-[width] duration-150 ease-out"
+                style="width: 43.75%;"
+              >
+                <!-- Vùng buồng khí nằm bên trái mặt pít tông -->
+                <div class="flex h-full flex-1 flex-col justify-between px-2 py-6">
+                  <div class="self-start rounded-md bg-sky-950/85 px-2 py-0.5 text-[11px] font-semibold text-sky-200 border border-sky-500/30">
+                    Khí: <span id="chamberVolumeText">50.0 mL</span> • <span id="chamberPressureText">100.0 kPa</span>
+                  </div>
+                </div>
+
+                <!-- Đầu pít tông (gioăng cao su) -->
+                <div class="relative flex h-full w-5 shrink-0 flex-col justify-between rounded-sm border-x border-slate-300 bg-gradient-to-r from-slate-600 via-slate-400 to-slate-600 shadow-lg sm:w-6">
+                  <div class="h-3 w-full bg-slate-800/80"></div>
+                  <div class="mx-auto h-1.5 w-1.5 rounded-full bg-amber-300"></div>
+                  <div class="h-3 w-full bg-slate-800/80"></div>
+                </div>
+
+                <!-- Tay cầm pít tông thò ra phía bên phải -->
+                <div class="flex h-5 w-10 items-center bg-gradient-to-b from-slate-300 via-slate-100 to-slate-400 shadow sm:h-6 sm:w-16">
+                  <div class="ml-auto h-14 w-3 rounded-r-lg border border-slate-300 bg-slate-200 shadow-md sm:h-16 sm:w-4"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Chú thích nhanh dưới hình -->
+          <div class="mt-4 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs text-slate-300">
+            <div class="flex items-center gap-2">
+              <span class="inline-block h-3 w-3 rounded-full bg-sky-400 shadow"></span>
+              <span>Phân tử khí (chuyển động nhiệt ở T = 300 K)</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="inline-block h-3 w-3 rounded-sm bg-slate-400"></span>
+              <span>Pít tông điều chỉnh thể tích V</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="inline-block h-3 w-3 rounded-sm bg-rose-500"></span>
+              <span>Nút bịt giữ kín lượng khí</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Khung kiểm chứng p1 * V1 = p2 * V2 cho phần thuyết minh -->
+        <div class="mt-4 rounded-2xl border border-slate-800 bg-slate-950/80 p-3.5 sm:p-4">
+          <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-emerald-300">
+              Kiểm chứng đẳng thức p₁ · V₁ = p₂ · V₂
+            </span>
+            <span id="compareResultBadge" class="rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-mono text-xs font-semibold text-emerald-200">
+              p₁V₁ = p₂V₂ = 5000 kPa·mL
+            </span>
+          </div>
+          <div class="grid grid-cols-1 gap-2 font-mono text-xs text-slate-200 sm:grid-cols-2 sm:text-sm">
+            <div class="rounded-xl border border-slate-800 bg-slate-900/90 px-3 py-2">
+              <span class="text-sky-300">Trạng thái 1:</span>
+              <span id="state1Summary">V₁ = 50.0 mL, p₁ = 100.0 kPa → p₁V₁ = 5000</span>
+            </div>
+            <div class="rounded-xl border border-slate-800 bg-slate-900/90 px-3 py-2">
+              <span class="text-amber-300">Trạng thái 2:</span>
+              <span id="state2Summary">V₂ = 25.0 mL, p₂ = 200.0 kPa → p₂V₂ = 5000</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Điều khiển thanh trượt và các nút thao tác -->
+        <div class="mt-5 space-y-4">
+          <div>
+            <div class="mb-2 flex items-center justify-between text-sm font-semibold">
+              <label for="volumeSlider" class="text-slate-200">
+                Kéo để thay đổi thể tích V (từ 20 mL đến 100 mL):
+              </label>
+              <span id="sliderReadout" class="font-mono text-amber-300">50.0 mL</span>
+            </div>
+            <input
+              id="volumeSlider"
+              type="range"
+              min="20"
+              max="100"
+              step="0.5"
+              value="50"
+              class="boyle-slider touch-pan-y"
+            />
+            <div class="mt-1.5 flex justify-between font-mono text-xs text-slate-400">
+              <span>20 mL (p cao nhất)</span>
+              <span>50 mL (chuẩn)</span>
+              <span>100 mL (p thấp nhất)</span>
+            </div>
+          </div>
+
+          <!-- Các nút bấm thao tác nhanh -->
+          <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
+            <button
+              id="btnDecreaseV"
+              type="button"
+              class="flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl border border-rose-400/30 bg-rose-500/15 px-3 py-2.5 text-sm font-bold text-rose-200 shadow transition hover:bg-rose-500/25 active:scale-[0.98]"
+            >
+              <span>− Giảm V (p ↑)</span>
+            </button>
+
+            <button
+              id="btnIncreaseV"
+              type="button"
+              class="flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl border border-sky-400/30 bg-sky-500/15 px-3 py-2.5 text-sm font-bold text-sky-200 shadow transition hover:bg-sky-500/25 active:scale-[0.98]"
+            >
+              <span>+ Tăng V (p ↓)</span>
+            </button>
+
+            <button
+              id="btnCompressHalf"
+              type="button"
+              class="flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl border border-amber-400/30 bg-amber-500/15 px-3 py-2.5 text-sm font-bold text-amber-200 shadow transition hover:bg-amber-500/25 active:scale-[0.98]"
+            >
+              <span>Nén còn ½ V</span>
+            </button>
+
+            <button
+              id="btnReset"
+              type="button"
+              class="flex min-h-[46px] items-center justify-center gap-1.5 rounded-xl border border-slate-600 bg-slate-800 px-3 py-2.5 text-sm font-bold text-slate-100 shadow transition hover:bg-slate-700 active:scale-[0.98]"
+            >
+              <span>Đặt lại (50 mL)</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Hộp giải thích ngắn gọn ở cuối -->
+      <section aria-label="Tóm tắt kiến thức" class="rounded-2xl border border-slate-800 bg-slate-900/80 p-4 text-sm leading-relaxed text-slate-300 sm:p-5">
+        <h3 class="mb-1.5 font-bold text-sky-300">Ghi nhớ nhanh quá trình đẳng nhiệt (Định luật Boyle):</h3>
+        <ul class="list-disc space-y-1 pl-5 text-slate-300">
+          <li>
+            Áp dụng cho một lượng khí xác định khi <strong class="text-white">nhiệt độ T giữ không đổi</strong> (ở đây T = 300 K).
+          </li>
+          <li>
+            Khi <strong class="text-amber-300">thể tích V giảm</strong> (ví dụ từ 50 mL xuống 25 mL), <strong class="text-sky-300">áp suất p tăng</strong> tương ứng (từ 100 kPa lên 200 kPa) sao cho tích <strong class="text-emerald-300">p · V = 5000 kPa·mL</strong> luôn không đổi.
+          </li>
+          <li>
+            Bản mô phỏng này tập trung trực tiếp vào chuyển động pít tông và số liệu <span class="font-mono text-white">p, V, p·V</span> theo đúng yêu cầu không cần vẽ đồ thị.
+          </li>
+        </ul>
+      </section>
+    </div>
+
+    <footer class="mt-6 pb-2 text-center text-xs text-slate-500">
+      Mô phỏng trực quan Vật lí 12 — Định luật Boyle (p₁V₁ = p₂V₂)
+    </footer>
+  </main>
+
+  <script>
+    // Hàm hiển thị thông báo thay thế alert()
+    function showStatusMessage(message) {
+      try {
+        const toast = document.getElementById('statusToast');
+        if (!toast) return;
+        toast.textContent = message;
+        toast.classList.remove('hidden');
+        clearTimeout(window.__boyleToastTimer);
+        window.__boyleToastTimer = setTimeout(() => {
+          toast.classList.add('hidden');
+        }, 2600);
+      } catch (err) {
+        console.error('Lỗi hiển thị thông báo:', err);
+      }
+    }
+
+    // Trạng thái chuẩn của lượng khí: V1 = 50.0 mL, p1 = 100.0 kPa => hằng số K = p * V = 5000 (kPa*mL)
+    const MIN_VOLUME = 20.0;
+    const MAX_VOLUME = 100.0;
+    const DEFAULT_VOLUME = 50.0;
+    const CONSTANT_PV = 5000.0; // kPa * mL
+
+    let currentVolume = DEFAULT_VOLUME;
+
+    // Tham chiếu các phần tử DOM
+    const volumeSlider = document.getElementById('volumeSlider');
+    const volumeValueEl = document.getElementById('volumeValue');
+    const volumeLitersEl = document.getElementById('volumeLiters');
+    const pressureValueEl = document.getElementById('pressureValue');
+    const pressureAtmEl = document.getElementById('pressureAtm');
+    const productValueEl = document.getElementById('productValue');
+    const sliderReadoutEl = document.getElementById('sliderReadout');
+    const pistonAssemblyEl = document.getElementById('pistonAssembly');
+    const chamberVolumeTextEl = document.getElementById('chamberVolumeText');
+    const chamberPressureTextEl = document.getElementById('chamberPressureText');
+    const pressureTrendBadgeEl = document.getElementById('pressureTrendBadge');
+    const pressureCardEl = document.getElementById('pressureCard');
+
+    const btnDecreaseV = document.getElementById('btnDecreaseV');
+    const btnIncreaseV = document.getElementById('btnIncreaseV');
+    const btnCompressHalf = document.getElementById('btnCompressHalf');
+    const btnReset = document.getElementById('btnReset');
+    const btnCaptureState1 = document.getElementById('btnCaptureState1');
+    const btnCaptureState2 = document.getElementById('btnCaptureState2');
+    const state1SummaryEl = document.getElementById('state1Summary');
+    const state2SummaryEl = document.getElementById('state2Summary');
+    const compareResultBadgeEl = document.getElementById('compareResultBadge');
+
+    // Lưu hai mốc trạng thái để đối chiếu p1*V1 = p2*V2 khi quay video
+    let state1 = { volume: 50.0, pressure: 100.0 };
+    let state2 = { volume: 25.0, pressure: 200.0 };
+
+    function renderComparisonBox() {
+      try {
+        if (!state1SummaryEl || !state2SummaryEl || !compareResultBadgeEl) return;
+        const pv1 = Math.round(state1.volume * state1.pressure);
+        const pv2 = Math.round(state2.volume * state2.pressure);
+
+        state1SummaryEl.textContent =
+          `V₁ = ${state1.volume.toFixed(1)} mL, p₁ = ${state1.pressure.toFixed(1)} kPa → p₁V₁ = ${pv1}`;
+        state2SummaryEl.textContent =
+          `V₂ = ${state2.volume.toFixed(1)} mL, p₂ = ${state2.pressure.toFixed(1)} kPa → p₂V₂ = ${pv2}`;
+
+        if (pv1 === pv2) {
+          compareResultBadgeEl.textContent = `Khớp: p₁V₁ = p₂V₂ = ${pv1} kPa·mL`;
+          compareResultBadgeEl.className =
+            'rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-mono text-xs font-semibold text-emerald-200';
+        } else {
+          compareResultBadgeEl.textContent = `p₁V₁ = ${pv1} | p₂V₂ = ${pv2}`;
+          compareResultBadgeEl.className =
+            'rounded-full bg-sky-500/15 px-2.5 py-0.5 font-mono text-xs font-semibold text-sky-200';
+        }
+      } catch (err) {
+        console.error('Lỗi cập nhật bảng so sánh trạng thái:', err);
+      }
+    }
+
+    // Thiết lập Canvas cho các phân tử khí chuyển động
+    const gasCanvas = document.getElementById('gasCanvas');
+    const ctx = gasCanvas ? gasCanvas.getContext('2d') : null;
+
+    const PARTICLE_COUNT = 36;
+    const particles = [];
+
+    function initParticles() {
+      particles.length = 0;
+      for (let i = 0; i < PARTICLE_COUNT; i++) {
+        // Tốc độ trung bình không đổi vì nhiệt độ T không đổi
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 1.6 + Math.random() * 1.1;
+        particles.push({
+          nx: 0.1 + Math.random() * 0.8, // Tọa độ chuẩn hóa trong vùng buồng khí [0..1]
+          ny: 0.15 + Math.random() * 0.7,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          radius: 3.5 + (i % 2) * 0.8
+        });
+      }
+    }
+
+    // Chỉnh kích thước canvas theo container và DPR để nét trên màn hình Retina/mobile
+    function resizeCanvas() {
+      try {
+        if (!gasCanvas || !ctx) return;
+        const rect = gasCanvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const width = Math.max(120, Math.floor(rect.width));
+        const height = Math.max(100, Math.floor(rect.height));
+
+        gasCanvas.width = Math.floor(width * dpr);
+        gasCanvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      } catch (err) {
+        console.error('Lỗi thay đổi kích thước canvas:', err);
+      }
+    }
+
+    // Tính chiều rộng vùng buồng khí trên màn hình tính theo phần trăm chiều rộng thân ống tiêm
+    function getChamberWidthRatio(volume) {
+      const ratio = (volume - MIN_VOLUME) / (MAX_VOLUME - MIN_VOLUME);
+      // Giữ tối thiểu 18% để các hạt khí luôn nhìn rõ và có chỗ chuyển động
+      return 0.18 + ratio * 0.62;
+    }
+
+    // Cập nhật số liệu p, V, p*V và vị trí pít tông
+    function updateSimulationUI(newVolume) {
+      try {
+        const clampedV = Math.max(MIN_VOLUME, Math.min(MAX_VOLUME, Number(newVolume)));
+        if (Number.isNaN(clampedV)) {
+          throw new Error('Giá trị thể tích không hợp lệ');
+        }
+
+        currentVolume = clampedV;
+        const pressureKpa = CONSTANT_PV / currentVolume;
+        const pressureAtm = pressureKpa / 101.325;
+        const volumeLiters = currentVolume / 1000;
+        const productPV = currentVolume * pressureKpa;
+
+        volumeSlider.value = currentVolume.toString();
+        volumeValueEl.textContent = currentVolume.toFixed(1);
+        sliderReadoutEl.textContent = `${currentVolume.toFixed(1)} mL`;
+        volumeLitersEl.textContent = `${volumeLiters.toFixed(4)} L (${currentVolume.toFixed(1)} cm³)`;
+
+        pressureValueEl.textContent = pressureKpa.toFixed(1);
+        pressureAtmEl.textContent = `≈ ${pressureAtm.toFixed(3)} atm`;
+        productValueEl.textContent = Math.round(productPV).toString();
+
+        chamberVolumeTextEl.textContent = `${currentVolume.toFixed(1)} mL`;
+        chamberPressureTextEl.textContent = `${pressureKpa.toFixed(1)} kPa`;
+
+        // Di chuyển pít tông: width của pistonAssembly chính là chiều rộng vùng buồng khí bên trái
+        const chamberRatio = getChamberWidthRatio(currentVolume);
+        pistonAssemblyEl.style.width = `${(chamberRatio * 100).toFixed(2)}%`;
+
+        // Cập nhật trạng thái áp suất
+        pressureCardEl.classList.remove('high-pressure-badge', 'border-rose-500/50');
+        if (pressureKpa >= 180) {
+          pressureTrendBadgeEl.textContent = 'Áp suất rất cao (V nhỏ)';
+          pressureTrendBadgeEl.className = 'rounded-md bg-rose-500/20 px-2 py-0.5 text-xs font-semibold text-rose-200';
+          pressureCardEl.classList.add('high-pressure-badge', 'border-rose-500/50');
+        } else if (currentVolume < DEFAULT_VOLUME - 0.1) {
+          pressureTrendBadgeEl.textContent = 'p tăng (V giảm)';
+          pressureTrendBadgeEl.className = 'rounded-md bg-amber-500/20 px-2 py-0.5 text-xs font-semibold text-amber-200';
+        } else if (currentVolume > DEFAULT_VOLUME + 0.1) {
+          pressureTrendBadgeEl.textContent = 'p giảm (V tăng)';
+          pressureTrendBadgeEl.className = 'rounded-md bg-sky-500/20 px-2 py-0.5 text-xs font-semibold text-sky-200';
+        } else {
+          pressureTrendBadgeEl.textContent = 'Trạng thái chuẩn';
+          pressureTrendBadgeEl.className = 'rounded-md bg-emerald-500/20 px-2 py-0.5 text-xs font-semibold text-emerald-200';
+        }
+      } catch (err) {
+        console.error('Lỗi cập nhật mô phỏng:', err);
+        showStatusMessage('Đã xảy ra lỗi khi cập nhật thông số khí.');
+      }
+    }
+
+    // Vòng lặp vẽ các phân tử khí chuyển động trong buồng khí
+    function animateGas() {
+      try {
+        if (gasCanvas && ctx) {
+          const rect = gasCanvas.getBoundingClientRect();
+          const totalWidth = rect.width;
+          const totalHeight = rect.height;
+
+          ctx.clearRect(0, 0, totalWidth, totalHeight);
+
+          const chamberWidth = Math.max(36, totalWidth * getChamberWidthRatio(currentVolume));
+          const pressureKpa = CONSTANT_PV / currentVolume;
+
+          // Tô nền buồng khí theo mức độ nén (áp suất càng cao màu càng đậm nhẹ)
+          const intensity = Math.min(0.32, Math.max(0.08, (pressureKpa - 50) / 700));
+          ctx.fillStyle = `rgba(14, 165, 233, ${intensity.toFixed(3)})`;
+          ctx.fillRect(0, 0, chamberWidth, totalHeight);
+
+          // Vẽ các phân tử khí va chạm trong phạm vi [0, chamberWidth]
+          for (let i = 0; i < particles.length; i++) {
+            const p = particles[i];
+            let px = p.nx * chamberWidth;
+            let py = p.ny * totalHeight;
+
+            px += p.vx;
+            py += p.vy;
+
+            // Va chạm thành trên / dưới
+            if (py - p.radius < 2) {
+              py = 2 + p.radius;
+              p.vy = Math.abs(p.vy);
+            } else if (py + p.radius > totalHeight - 2) {
+              py = totalHeight - 2 - p.radius;
+              p.vy = -Math.abs(p.vy);
+            }
+
+            // Va chạm nút bịt bên trái hoặc mặt pít tông bên phải
+            if (px - p.radius < 2) {
+              px = 2 + p.radius;
+              p.vx = Math.abs(p.vx);
+            } else if (px + p.radius > chamberWidth - 2) {
+              px = chamberWidth - 2 - p.radius;
+              p.vx = -Math.abs(p.vx);
+            }
+
+            p.nx = Math.max(0.02, Math.min(0.98, px / chamberWidth));
+            p.ny = Math.max(0.05, Math.min(0.95, py / totalHeight));
+
+            // Vẽ hạt khí
+            ctx.beginPath();
+            ctx.arc(px, py, p.radius, 0, Math.PI * 2);
+            ctx.fillStyle = pressureKpa >= 180 ? '#fb7185' : '#38bdf8';
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.arc(px - 1, py - 1, Math.max(1, p.radius * 0.35), 0, Math.PI * 2);
+            ctx.fillStyle = '#e0f2fe';
+            ctx.fill();
+          }
+        }
+      } catch (err) {
+        console.error('Lỗi khung hình mô phỏng hạt khí:', err);
+      }
+
+      requestAnimationFrame(animateGas);
+    }
+
+    // Gắn sự kiện tương tác
+    volumeSlider.addEventListener('input', (e) => {
+      updateSimulationUI(e.target.value);
+    });
+
+    btnDecreaseV.addEventListener('click', () => {
+      updateSimulationUI(currentVolume - 5);
+    });
+
+    btnIncreaseV.addEventListener('click', () => {
+      updateSimulationUI(currentVolume + 5);
+    });
+
+    btnCompressHalf.addEventListener('click', () => {
+      const targetV = Math.max(MIN_VOLUME, currentVolume / 2);
+      updateSimulationUI(targetV);
+      showStatusMessage(`Đã nén thể tích còn ${targetV.toFixed(1)} mL — quan sát áp suất tăng tương ứng!`);
+    });
+
+    btnReset.addEventListener('click', () => {
+      updateSimulationUI(DEFAULT_VOLUME);
+      state1 = { volume: 50.0, pressure: CONSTANT_PV / 50.0 };
+      state2 = { volume: 25.0, pressure: CONSTANT_PV / 25.0 };
+      renderComparisonBox();
+      showStatusMessage('Đã đưa hệ về trạng thái chuẩn V = 50.0 mL, p = 100.0 kPa.');
+    });
+
+    btnCaptureState1.addEventListener('click', () => {
+      state1 = {
+        volume: currentVolume,
+        pressure: CONSTANT_PV / currentVolume
+      };
+      renderComparisonBox();
+      showStatusMessage(`Đã ghi nhận Trạng thái 1: V₁ = ${state1.volume.toFixed(1)} mL, p₁ = ${state1.pressure.toFixed(1)} kPa.`);
+    });
+
+    btnCaptureState2.addEventListener('click', () => {
+      state2 = {
+        volume: currentVolume,
+        pressure: CONSTANT_PV / currentVolume
+      };
+      renderComparisonBox();
+      showStatusMessage(`Đã ghi nhận Trạng thái 2: V₂ = ${state2.volume.toFixed(1)} mL, p₂ = ${state2.pressure.toFixed(1)} kPa.`);
+    });
+
+    window.addEventListener('resize', () => {
+      resizeCanvas();
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initParticles();
+      resizeCanvas();
+      updateSimulationUI(DEFAULT_VOLUME);
+      renderComparisonBox();
+      requestAnimationFrame(animateGas);
+    });
+  </script>
+</body>
+</html>
+```
